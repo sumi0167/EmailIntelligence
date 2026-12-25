@@ -1,0 +1,764 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Intelligence</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --ink: #0f172a;
+      --muted: #64748b;
+      --accent: #1d4ed8;
+      --accent-hover: #1e40af;
+      --ok: #15803d;
+      --warn: #b45309;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    .layout { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
+    aside {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .brand { font-size: 16px; font-weight: 700; padding: 4px 10px 16px; letter-spacing: -0.02em; }
+    nav button {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: #334155;
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    nav button:hover { background: #f1f5f9; color: var(--ink); }
+    nav button.active { background: #eff6ff; color: var(--accent); font-weight: 600; }
+    .aside-foot { margin-top: auto; padding: 12px 10px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+    main { padding: 24px 28px; min-width: 0; }
+    header.top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+    h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; }
+    .stat .label { font-size: 12px; color: var(--muted); }
+    .stat .val { font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    input, select, textarea {
+      font: inherit;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+    }
+    input:focus, select:focus, textarea:focus { outline: 2px solid #93c5fd; outline-offset: 1px; border-color: var(--accent); }
+    textarea { width: 100%; min-height: 110px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
+    .btn {
+      padding: 8px 14px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #fff;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #f8fafc; }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.primary:hover { background: var(--accent-hover); }
+    .btn.danger { color: var(--bad); border-color: #fecaca; }
+    .btn.danger:hover { background: #fef2f2; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 12px; border-bottom: 1px solid #f1f5f9; text-align: left; vertical-align: middle; }
+    th { background: #f8fafc; font-weight: 600; font-size: 12px; color: #475569; white-space: nowrap; }
+    tbody tr:hover { background: #f8fafc; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+    .st-valid, .st-ok { color: var(--ok); font-weight: 600; }
+    .st-warn { color: var(--warn); font-weight: 600; }
+    .st-bad { color: var(--bad); font-weight: 600; }
+    .tab { display: none; }
+    .tab.active { display: block; }
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      display: none;
+      max-width: 420px;
+      z-index: 50;
+    }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.35);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 40;
+    }
+    .modal { background: #fff; border: 1px solid var(--border); border-radius: 8px; width: 100%; max-width: 440px; padding: 20px; }
+    pre.out { background: #f8fafc; border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-size: 12px; overflow: auto; max-height: 220px; margin: 10px 0 0; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { border-right: 0; border-bottom: 1px solid var(--border); }
+      .stats, .grid2 { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">Email Intelligence</div>
+      <nav id="nav">
+        <button data-tab="contacts" class="active">Contacts</button>
+        <button data-tab="collect">Collect</button>
+        <button data-tab="import">Import</button>
+        <button data-tab="verify">Verify</button>
+        <button data-tab="lists">Lists & Filters</button>
+        <button data-tab="settings">Settings & Backup</button>
+      </nav>
+      <div class="aside-foot">
+        Localhost portable mode<br />
+        Data saved in <code>data.db</code>
+      </div>
+    </aside>
+
+    <main>
+      <header class="top">
+        <h1 id="pageTitle">Contacts</h1>
+        <div class="row">
+          <button class="btn" id="refreshBtn">Refresh</button>
+          <button class="btn primary" id="quickExportCsv">Export CSV</button>
+        </div>
+      </header>
+
+      <section id="tab-contacts" class="tab active">
+        <div class="stats">
+          <div class="stat"><div class="label">Total Emails</div><div class="val" id="statTotal">0</div></div>
+          <div class="stat"><div class="label">Verified / Domain OK</div><div class="val" id="statGood">0</div></div>
+          <div class="stat"><div class="label">Invalid / Disposable</div><div class="val" id="statBad">0</div></div>
+          <div class="stat"><div class="label">Website Scans</div><div class="val" id="statScans">0</div></div>
+        </div>
+
+        <div class="panel">
+          <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+            <div class="row">
+              <input id="searchInput" placeholder="Search email, domain, tag, company..." style="min-width: 240px;" />
+              <select id="statusFilter">
+                <option value="">All Status</option>
+                <option value="NEW">NEW</option>
+                <option value="VALID">VALID</option>
+                <option value="DOMAIN-OK">DOMAIN-OK</option>
+                <option value="ROLE-BASED">ROLE-BASED</option>
+                <option value="CATCH-ALL">CATCH-ALL</option>
+                <option value="RISKY">RISKY</option>
+                <option value="DISPOSABLE">DISPOSABLE</option>
+                <option value="INVALID">INVALID</option>
+                <option value="UNKNOWN">UNKNOWN</option>
+              </select>
+              <select id="typeFilter">
+                <option value="">All Types</option>
+                <option value="COMPANY">Company</option>
+                <option value="FREE">Free</option>
+                <option value="FAV">Favorites</option>
+              </select>
+            </div>
+            <div class="row">
+              <input id="bulkTagInput" placeholder="Tag for selected..." style="width: 150px;" />
+              <button class="btn" id="bulkTagBtn">Tag</button>
+              <button class="btn" id="bulkVerifyBtn">Verify Selected</button>
+              <button class="btn" id="exportXlsxBtn">XLSX</button>
+              <button class="btn" id="exportTxtBtn">TXT</button>
+              <button class="btn danger" id="bulkDeleteBtn">Delete</button>
+            </div>
+          </div>
+          <div class="muted" id="selectionSummary">0 selected</div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" id="checkAll" /></th>
+                <th>Email</th>
+                <th>Status</th>
+                <th>Conf.</th>
+                <th>Type</th>
+                <th>Tag</th>
+                <th>Source</th>
+                <th>Collected</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="emailRows"></tbody>
+          </table>
+        </div>
+
+        <div class="panel" style="margin-top: 16px;">
+          <h2>Recent Activity</h2>
+          <div id="activityLog" class="muted">No activity yet.</div>
+        </div>
+      </section>
+
+      <section id="tab-collect" class="tab">
+        <div class="grid2">
+          <div class="panel">
+            <h2>Website Crawler</h2>
+            <p class="muted">Crawls public pages respecting robots.txt and collects emails automatically.</p>
+            <div style="display: grid; gap: 10px;">
+              <input id="crawlUrl" placeholder="https://example.com" />
+              <div class="row">
+                <label class="muted">Max pages (1-30)</label>
+                <input id="crawlDepth" type="number" min="1" max="30" value="4" style="width: 80px;" />
+                <button class="btn primary" id="crawlBtn">Start Scan</button>
+              </div>
+            </div>
+            <pre class="out" id="crawlOut" style="display:none;"></pre>
+          </div>
+
+          <div class="panel">
+            <h2>Hunter.io Business Search</h2>
+            <p class="muted">Requires a Hunter.io API key saved in Settings & Backup.</p>
+            <div class="row">
+              <input id="bizName" placeholder="company.com or Company Name" style="flex:1;" />
+              <button class="btn primary" id="bizBtn">Search</button>
+            </div>
+            <pre class="out" id="bizOut" style="display:none;"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-import" class="tab">
+        <div class="grid2">
+          <div class="panel">
+            <h2>Extract from Text or Files</h2>
+            <p class="muted">Supports TXT, CSV, HTML, XLSX, PDF, and DOCX. Detects typos and invalid items.</p>
+            <textarea id="extractText" placeholder="Paste text containing email addresses..."></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <input type="file" id="extractFiles" multiple accept=".txt,.csv,.html,.xlsx,.pdf,.docx" />
+              <button class="btn primary" id="extractBtn">Extract Emails</button>
+            </div>
+            <pre class="out" id="extractOut" style="display:none;"></pre>
+          </div>
+
+          <div class="panel">
+            <h2>Column Mapper (CSV / XLSX)</h2>
+            <p class="muted">Import structured spreadsheets with email, name, company, and phone columns.</p>
+            <div class="row">
+              <input type="file" id="mapFile" accept=".csv,.xlsx" />
+              <button class="btn" id="readColsBtn">Read Columns</button>
+            </div>
+            <div id="mapFields" style="display:none; margin-top: 12px; gap: 8px; flex-direction: column;">
+              <div class="row"><label style="width:80px;">Email *</label><select id="colEmail"></select></div>
+              <div class="row"><label style="width:80px;">Name</label><select id="colName"></select></div>
+              <div class="row"><label style="width:80px;">Company</label><select id="colCompany"></select></div>
+              <div class="row"><label style="width:80px;">Phone</label><select id="colPhone"></select></div>
+              <button class="btn primary" id="importMapBtn" style="align-self:flex-start;">Import Mapped Rows</button>
+            </div>
+            <pre class="out" id="mapOut" style="display:none;"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-verify" class="tab">
+        <div class="grid2">
+          <div class="panel">
+            <h2>Verify Emails (up to 20 per batch)</h2>
+            <p class="muted">Checks format, disposable domains, DNS MX/A records, and optional API or SMTP RCPT check.</p>
+            <textarea id="verifyInput" placeholder="One email per line..."></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <label><input type="checkbox" id="optApi" /> Use Saved API</label>
+              <label><input type="checkbox" id="optSmtp" /> Use SMTP RCPT Check</label>
+              <button class="btn primary" id="verifyBtn">Verify Now</button>
+            </div>
+            <pre class="out" id="verifyOut" style="display:none;"></pre>
+          </div>
+
+          <div class="panel">
+            <h2>Domain SPF & DMARC Check</h2>
+            <p class="muted">Inspects TXT DNS records to see if a domain is configured for email authentication.</p>
+            <div class="row">
+              <input id="domainInput" placeholder="example.com" style="flex:1;" />
+              <button class="btn primary" id="domainBtn">Check Domain</button>
+            </div>
+            <pre class="out" id="domainOut" style="display:none;"></pre>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-lists" class="tab">
+        <div class="grid2">
+          <div class="panel">
+            <h2>Suppression List</h2>
+            <p class="muted">Emails or domains listed here are flagged as blocked and automatically excluded from exports.</p>
+            <textarea id="suppressText" placeholder="blocked@example.com"></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <button class="btn primary" id="saveSuppressBtn">Save Suppression List</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Disposable Domains</h2>
+            <p class="muted">Domains flagged as temporary/throwaway during verification. Stored in disposable.txt beside the EXE.</p>
+            <textarea id="dispoText" placeholder="mailinator.com"></textarea>
+            <div class="row" style="margin-top: 10px;">
+              <button class="btn primary" id="saveDispoBtn">Save Disposable List</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-settings" class="tab">
+        <div class="grid2">
+          <div class="panel">
+            <h2>Verification API Keys</h2>
+            <p class="muted">Keys are encrypted locally inside <code>keys.bin</code> using <code>secret.key</code> beside the EXE.</p>
+            <div style="display:grid; gap:10px;">
+              <select id="apiProvider">
+                <option value="">None (DNS / SMTP only)</option>
+                <option value="abstract">Abstract API</option>
+                <option value="hunter">Hunter.io</option>
+                <option value="zerobounce">ZeroBounce</option>
+                <option value="neverbounce">NeverBounce</option>
+              </select>
+              <input id="apiKeyInput" type="password" placeholder="Enter new API key to save..." />
+              <div class="row">
+                <button class="btn primary" id="saveConfigBtn">Save Key</button>
+                <button class="btn" id="testConfigBtn">Test Key</button>
+              </div>
+              <div class="muted" id="configInfo"></div>
+              <pre class="out" id="configOut" style="display:none;"></pre>
+            </div>
+          </div>
+
+          <div class="panel">
+            <h2>Backup & Restore</h2>
+            <p class="muted">Download a full JSON backup of all emails, logs, and suppression rules, or restore from one.</p>
+            <div class="row" style="margin-bottom: 14px;">
+              <a class="btn primary" href="/api/backup" style="text-decoration:none;">Download backup.json</a>
+            </div>
+            <div class="row">
+              <input type="file" id="restoreFile" accept=".json" />
+              <button class="btn" id="restoreBtn">Restore Backup</button>
+            </div>
+            <pre class="out" id="restoreOut" style="display:none;"></pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="modal-bg" id="metaModal">
+    <div class="modal">
+      <h2 id="metaTitle">Edit Contact</h2>
+      <div style="display:grid; gap:10px; margin-top:10px;">
+        <input id="metaTag" placeholder="Tag (e.g. client, lead)" />
+        <textarea id="metaNote" placeholder="Notes..." style="min-height:80px;"></textarea>
+        <label><input type="checkbox" id="metaFav" /> Mark as favorite</label>
+        <div class="row" style="justify-content:flex-end;">
+          <button class="btn" id="metaCancel">Cancel</button>
+          <button class="btn primary" id="metaSave">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = { emails: [], selected: new Set(), editing: "" };
+    const $ = (id) => document.getElementById(id);
+    const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    const toast = (msg) => {
+      const el = $("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => el.style.display = "none", 3200);
+    };
+    const postJson = async (url, body) => {
+      const r = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-App": "1" },
+        body: JSON.stringify(body || {})
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Request failed");
+      return d;
+    };
+    const postForm = async (url, form) => {
+      const r = await fetch(url, { method: "POST", headers: { "X-App": "1" }, body: form });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Request failed");
+      return d;
+    };
+    const showOut = (id, data) => {
+      const el = $(id);
+      el.style.display = "block";
+      el.textContent = typeof data === "string" ? data : JSON.stringify(data, null, 2);
+    };
+
+    const titles = {
+      contacts: "Contacts",
+      collect: "Collect",
+      import: "Import",
+      verify: "Verify",
+      lists: "Lists & Filters",
+      settings: "Settings & Backup"
+    };
+
+    document.querySelectorAll("#nav button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const t = btn.dataset.tab;
+        document.querySelectorAll("#nav button").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab").forEach((s) => s.classList.toggle("active", s.id === "tab-" + t));
+        $("pageTitle").textContent = titles[t] || t;
+        if (t === "lists") loadLists();
+        if (t === "settings") loadConfig();
+      });
+    });
+
+    function statusClass(s) {
+      if (s === "VALID" || s === "DOMAIN-OK") return "st-valid";
+      if (s === "INVALID" || s === "DISPOSABLE") return "st-bad";
+      if (s === "RISKY" || s === "CATCH-ALL" || s === "ROLE-BASED") return "st-warn";
+      return "muted";
+    }
+
+    function filteredEmails() {
+      const q = $("searchInput").value.trim().toLowerCase();
+      const st = $("statusFilter").value;
+      const tp = $("typeFilter").value;
+      return state.emails.filter((r) => {
+        if (st && r.status !== st) return false;
+        if (tp === "FAV" && !r.fav) return false;
+        if ((tp === "FREE" || tp === "COMPANY") && r.type !== tp) return false;
+        if (!q) return true;
+        return [r.email, r.domain, r.tag, r.note, r.name, r.company, r.source].join(" ").toLowerCase().includes(q);
+      });
+    }
+
+    function renderTable() {
+      const rows = filteredEmails();
+      $("statTotal").textContent = state.emails.length;
+      $("statGood").textContent = state.emails.filter((r) => r.status === "VALID" || r.status === "DOMAIN-OK").length;
+      $("statBad").textContent = state.emails.filter((r) => r.status === "INVALID" || r.status === "DISPOSABLE").length;
+      $("selectionSummary").textContent = `${state.selected.size} selected · Showing ${rows.length} of ${state.emails.length}`;
+
+      if (!rows.length) {
+        $("emailRows").innerHTML = '<tr><td colspan="9" class="muted" style="text-align:center;padding:24px;">No contacts match your filter. Collect or import emails to get started.</td></tr>';
+        return;
+      }
+
+      $("emailRows").innerHTML = rows.map((r) => `
+        <tr>
+          <td><input type="checkbox" class="row-chk" data-email="${esc(r.email)}" ${state.selected.has(r.email) ? "checked" : ""} /></td>
+          <td>
+            <div class="mono">${r.fav ? "★ " : ""}${esc(r.email)}</div>
+            ${r.name || r.company ? `<div class="muted">${esc([r.name, r.company].filter(Boolean).join(" · "))}</div>` : ""}
+            ${r.blocked ? `<div class="st-bad" style="font-size:11px;">Suppressed</div>` : ""}
+          </td>
+          <td><span class="${statusClass(r.status)}" title="${esc(r.reason)}">${esc(r.status)}</span></td>
+          <td class="mono">${esc(r.confidence || 0)}%</td>
+          <td class="muted">${esc(r.type)}</td>
+          <td class="muted">${esc(r.tag || "—")}</td>
+          <td class="muted" style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${esc(r.source)}">${esc(r.source)}</td>
+          <td class="mono muted">${esc(r.collected || "")}</td>
+          <td><button class="btn edit-btn" data-email="${esc(r.email)}" style="padding:4px 9px;font-size:12px;">Edit</button></td>
+        </tr>
+      `).join("");
+
+      document.querySelectorAll(".row-chk").forEach((c) => {
+        c.addEventListener("change", () => {
+          if (c.checked) state.selected.add(c.dataset.email);
+          else state.selected.delete(c.dataset.email);
+          $("selectionSummary").textContent = `${state.selected.size} selected · Showing ${rows.length} of ${state.emails.length}`;
+        });
+      });
+
+      document.querySelectorAll(".edit-btn").forEach((b) => {
+        b.addEventListener("click", () => {
+          const item = state.emails.find((x) => x.email === b.dataset.email);
+          if (!item) return;
+          state.editing = item.email;
+          $("metaTitle").textContent = item.email;
+          $("metaTag").value = item.tag || "";
+          $("metaNote").value = item.note || "";
+          $("metaFav").checked = Boolean(item.fav);
+          $("metaModal").style.display = "flex";
+        });
+      });
+    }
+
+    async function loadData() {
+      const d = await fetch("/api/data").then((r) => r.json());
+      state.emails = d.emails || [];
+      $("statScans").textContent = d.scans || 0;
+      $("activityLog").innerHTML = (d.log || []).length
+        ? d.log.map((l) => `<div style="padding:3px 0;"><span class="mono">${esc(l.at)}</span> · <strong>${esc(l.kind)}</strong> · ${esc(l.info)}</div>`).join("")
+        : "No activity yet.";
+      renderTable();
+    }
+
+    async function loadLists() {
+      const [s, d] = await Promise.all([
+        fetch("/api/suppress").then((r) => r.json()),
+        fetch("/api/dispo").then((r) => r.json())
+      ]);
+      $("suppressText").value = s.text || "";
+      $("dispoText").value = d.text || "";
+    }
+
+    async function loadConfig() {
+      const d = await fetch("/api/config").then((r) => r.json());
+      $("apiProvider").value = d.provider || "";
+      $("configInfo").textContent = `Saved keys: ${(d.saved || []).join(", ") || "none"} · API calls: ${d.usage || 0}`;
+      if ((d.errors || []).length) showOut("configOut", d.errors);
+    }
+
+    async function doExport(format) {
+      const targets = state.selected.size ? [...state.selected] : filteredEmails().map((r) => r.email);
+      if (!targets.length) return toast("No emails to export");
+      const res = await fetch("/api/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-App": "1" },
+        body: JSON.stringify({ emails: targets, format })
+      });
+      if (!res.ok) return toast("Export failed");
+      const blob = await res.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "emails." + format;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      toast(`Exported ${targets.length} email(s) as ${format.toUpperCase()}`);
+    }
+
+    $("refreshBtn").addEventListener("click", () => loadData().then(() => toast("Refreshed")));
+    $("searchInput").addEventListener("input", renderTable);
+    $("statusFilter").addEventListener("change", renderTable);
+    $("typeFilter").addEventListener("change", renderTable);
+    $("checkAll").addEventListener("change", (e) => {
+      const rows = filteredEmails();
+      rows.forEach((r) => e.target.checked ? state.selected.add(r.email) : state.selected.delete(r.email));
+      renderTable();
+    });
+    $("quickExportCsv").addEventListener("click", () => doExport("csv"));
+    $("exportXlsxBtn").addEventListener("click", () => doExport("xlsx"));
+    $("exportTxtBtn").addEventListener("click", () => doExport("txt"));
+
+    $("bulkTagBtn").addEventListener("click", async () => {
+      if (!state.selected.size) return toast("Select contacts first");
+      try {
+        await postJson("/api/bulk", { emails: [...state.selected], tag: $("bulkTagInput").value });
+        toast("Tag updated");
+        loadData();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("bulkDeleteBtn").addEventListener("click", async () => {
+      if (!state.selected.size) return toast("Select contacts first");
+      if (!confirm(`Delete ${state.selected.size} selected contact(s)?`)) return;
+      try {
+        await postJson("/api/delete", { emails: [...state.selected] });
+        state.selected.clear();
+        toast("Deleted");
+        loadData();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("bulkVerifyBtn").addEventListener("click", async () => {
+      const list = [...state.selected].slice(0, 20);
+      if (!list.length) return toast("Select up to 20 contacts first");
+      try {
+        await postJson("/api/verify", { emails: list, api: $("optApi").checked, smtp: $("optSmtp").checked });
+        toast(`Verified ${list.length} contact(s)`);
+        loadData();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("metaCancel").addEventListener("click", () => $("metaModal").style.display = "none");
+    $("metaSave").addEventListener("click", async () => {
+      try {
+        await postJson("/api/meta", {
+          email: state.editing,
+          tag: $("metaTag").value,
+          note: $("metaNote").value,
+          fav: $("metaFav").checked
+        });
+        $("metaModal").style.display = "none";
+        toast("Saved");
+        loadData();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("crawlBtn").addEventListener("click", async () => {
+      try {
+        showOut("crawlOut", "Scanning...");
+        const d = await postJson("/api/collect", { url: $("crawlUrl").value, depth: $("crawlDepth").value });
+        showOut("crawlOut", d);
+        loadData();
+      } catch (e) { showOut("crawlOut", e.message); }
+    });
+
+    $("bizBtn").addEventListener("click", async () => {
+      try {
+        showOut("bizOut", "Searching...");
+        const d = await postJson("/api/business", { name: $("bizName").value });
+        showOut("bizOut", d);
+        loadData();
+      } catch (e) { showOut("bizOut", e.message); }
+    });
+
+    $("extractBtn").addEventListener("click", async () => {
+      const fd = new FormData();
+      fd.append("text", $("extractText").value);
+      for (const f of $("extractFiles").files) fd.append("file", f);
+      try {
+        const d = await postForm("/api/extract", fd);
+        showOut("extractOut", d);
+        loadData();
+      } catch (e) { showOut("extractOut", e.message); }
+    });
+
+    $("readColsBtn").addEventListener("click", async () => {
+      const file = $("mapFile").files[0];
+      if (!file) return toast("Choose a CSV or XLSX file first");
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const d = await postForm("/api/columns", fd);
+        const opts = '<option value="">-- Skip --</option>' + d.headers.map((h, i) => `<option value="${i}">${esc(h || "Col " + (i + 1))}</option>`).join("");
+        ["colEmail", "colName", "colCompany", "colPhone"].forEach((id) => $(id).innerHTML = opts);
+        $("mapFields").style.display = "flex";
+        showOut("mapOut", `Found ${d.count} data rows.`);
+      } catch (e) { showOut("mapOut", e.message); }
+    });
+
+    $("importMapBtn").addEventListener("click", async () => {
+      const file = $("mapFile").files[0];
+      if (!file || $("colEmail").value === "") return toast("Select Email column");
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("email", $("colEmail").value);
+      fd.append("name", $("colName").value);
+      fd.append("company", $("colCompany").value);
+      fd.append("phone", $("colPhone").value);
+      try {
+        const d = await postForm("/api/import-map", fd);
+        showOut("mapOut", d);
+        loadData();
+      } catch (e) { showOut("mapOut", e.message); }
+    });
+
+    $("verifyBtn").addEventListener("click", async () => {
+      const emails = $("verifyInput").value.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+      if (!emails.length) return toast("Enter at least one email");
+      try {
+        showOut("verifyOut", "Checking...");
+        const d = await postJson("/api/verify", { emails, api: $("optApi").checked, smtp: $("optSmtp").checked });
+        showOut("verifyOut", d);
+        loadData();
+      } catch (e) { showOut("verifyOut", e.message); }
+    });
+
+    $("domainBtn").addEventListener("click", async () => {
+      try {
+        showOut("domainOut", "Checking DNS...");
+        const d = await postJson("/api/domaincheck", { domain: $("domainInput").value });
+        showOut("domainOut", d);
+      } catch (e) { showOut("domainOut", e.message); }
+    });
+
+    $("saveSuppressBtn").addEventListener("click", async () => {
+      try {
+        await postJson("/api/suppress", { text: $("suppressText").value });
+        toast("Suppression list saved");
+        loadData();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("saveDispoBtn").addEventListener("click", async () => {
+      try {
+        await postJson("/api/dispo", { text: $("dispoText").value });
+        toast("Disposable list saved");
+      } catch (e) { toast(e.message); }
+    });
+
+    $("saveConfigBtn").addEventListener("click", async () => {
+      try {
+        const d = await postJson("/api/config", { provider: $("apiProvider").value, key: $("apiKeyInput").value });
+        $("apiKeyInput").value = "";
+        toast("Saved encrypted key settings");
+        loadConfig();
+      } catch (e) { toast(e.message); }
+    });
+
+    $("testConfigBtn").addEventListener("click", async () => {
+      try {
+        showOut("configOut", "Testing key...");
+        const d = await postJson("/api/test", {});
+        showOut("configOut", d);
+      } catch (e) { showOut("configOut", e.message); }
+    });
+
+    $("restoreBtn").addEventListener("click", async () => {
+      const file = $("restoreFile").files[0];
+      if (!file) return toast("Select backup.json");
+      const fd = new FormData();
+      fd.append("file", file);
+      try {
+        const d = await postForm("/api/restore", fd);
+        showOut("restoreOut", `Restored ${d.count} new contact(s).`);
+        loadData();
+      } catch (e) { showOut("restoreOut", e.message); }
+    });
+
+    loadData();
+  </script>
+</body>
+</html>
